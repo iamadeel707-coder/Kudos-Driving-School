@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator UID allowlist record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Admin verified email address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user role profile without passwords.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "email": { "type": "string", "description": "Lowercase verified email." },
+        "displayName": { "type": "string", "description": "Display name." },
+        "role": { "type": "string", "enum": ["ADMIN", "EMPLOYEE"], "description": "User authorization role." },
+        "employeeId": { "type": "string", "description": "Linked employee document ID if role is EMPLOYEE." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Driving instructor managed by the admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Linked Firebase Auth UID or empty string before first login." },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "area": { "type": "string", "enum": ["BIRMINGHAM", "SOUTH_WEST_LONDON"] },
+        "transmissionType": { "type": "string", "enum": ["MANUAL", "AUTOMATIC", "BOTH"] },
+        "vehicleReg": { "type": "string" },
+        "active": { "type": "boolean" },
+        "dutyStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE"] },
+        "acceptingInquiries": { "type": "boolean" },
+        "consentGranted": { "type": "boolean" },
+        "shiftStartHour": { "type": "integer" },
+        "shiftEndHour": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "phone", "area", "transmissionType", "active", "dutyStatus", "acceptingInquiries", "consentGranted", "shiftStartHour", "shiftEndHour", "createdAt", "updatedAt"]
+    },
+    "LiveLocation": {
+      "title": "LiveLocation",
+      "description": "Real-time GPS coordinates reported by an online instructor.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "fullName": { "type": "string" },
+        "area": { "type": "string", "enum": ["BIRMINGHAM", "SOUTH_WEST_LONDON"] },
+        "dutyStatus": { "type": "string", "enum": ["ONLINE", "OFFLINE"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "source": { "type": "string", "enum": ["GPS", "ADMIN_TEST"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeId", "ownerUid", "fullName", "area", "dutyStatus", "latitude", "longitude", "accuracyMeters", "source", "updatedAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Student driving lesson inquiry with UK postcode coordinates and allocation state.",
+      "type": "object",
+      "properties": {
+        "studentName": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "postcode": { "type": "string" },
+        "area": { "type": "string", "enum": ["BIRMINGHAM", "SOUTH_WEST_LONDON"] },
+        "adminDistrict": { "type": "string" },
+        "notes": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "status": { "type": "string", "enum": ["AVAILABLE", "PENDING_ACCEPTANCE", "ASSIGNED", "REJECTED", "COMPLETED", "UNALLOCATED"] },
+        "urgent": { "type": "boolean" },
+        "offeredEmployeeId": { "type": "string" },
+        "offeredEmployeeUid": { "type": "string" },
+        "assignedEmployeeId": { "type": "string" },
+        "assignedEmployeeUid": { "type": "string" },
+        "assignedEmployeeName": { "type": "string" },
+        "distanceKm": { "type": "number" },
+        "rejectedEmployeeIds": { "type": "array" },
+        "offerExpiresAtMillis": { "type": "integer" },
+        "allocationTimeoutMinutes": { "type": "integer" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentName", "phone", "address", "postcode", "area", "latitude", "longitude", "status", "urgent", "offeredEmployeeId", "offeredEmployeeUid", "assignedEmployeeId", "assignedEmployeeUid", "assignedEmployeeName", "distanceKm", "rejectedEmployeeIds", "offerExpiresAtMillis", "allocationTimeoutMinutes", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AllocationHistory": {
+      "title": "AllocationHistory",
+      "description": "Immutable audit trail of inquiry allocation lifecycle events.",
+      "type": "object",
+      "properties": {
+        "inquiryId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "postcode": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "employeeUid": { "type": "string" },
+        "action": { "type": "string", "enum": ["CREATED", "OFFERED", "ACCEPTED", "REJECTED", "TIMED_OUT", "REASSIGNED", "COMPLETED", "UNALLOCATED"] },
+        "distanceKm": { "type": "number" },
+        "details": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inquiryId", "studentName", "postcode", "employeeId", "employeeName", "employeeUid", "action", "distanceKm", "details", "actorUid", "createdAt"]
+    },
+    "DispatchNotification": {
+      "title": "DispatchNotification",
+      "description": "In-app and local alert notification targeted to a specific user.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string" },
+        "recipientEmployeeId": { "type": "string" },
+        "inquiryId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string", "enum": ["INQUIRY_OFFER", "INQUIRY_ACCEPTED", "INQUIRY_REJECTED", "INQUIRY_COMPLETED", "UNALLOCATED_ALERT", "REASSIGNED"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "recipientEmployeeId", "inquiryId", "title", "body", "type", "read", "createdAt"]
+    },
+    "DispatchSettings": {
+      "title": "DispatchSettings",
+      "description": "Global allocation timeout and GPS freshness thresholds.",
+      "type": "object",
+      "properties": {
+        "offerTimeoutMinutes": { "type": "integer" },
+        "locationFreshnessMinutes": { "type": "integer" },
+        "autoReassignEnabled": { "type": "boolean" },
+        "maxAllocationRadiusKm": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["offerTimeoutMinutes", "locationFreshnessMinutes", "autoReassignEnabled", "maxAllocationRadiusKm", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Administrator allowlist." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Role metadata for authenticated users." },
+    "/employees/{employeeId}": { "schema": { "$ref": "#/entities/Employee" }, "description": "Instructor profiles across Birmingham and South West London." },
+    "/liveLocations/{employeeId}": { "schema": { "$ref": "#/entities/LiveLocation" }, "description": "Live GPS locations per employee." },
+    "/inquiries/{inquiryId}": { "schema": { "$ref": "#/entities/Inquiry" }, "description": "Student driving school inquiries." },
+    "/allocationHistory/{historyId}": { "schema": { "$ref": "#/entities/AllocationHistory" }, "description": "Allocation audit trail." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/DispatchNotification" }, "description": "Targeted user notifications." },
+    "/settings/{settingId}": { "schema": { "$ref": "#/entities/DispatchSettings" }, "description": "Configurable dispatch rules." }
+  }
+}

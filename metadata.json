@@ -1,0 +1,6 @@
+{
+  "name": "Kudos Driving School",
+  "description": "Kudos Driving School inquiry management, live instructor GPS tracking, OpenStreetMap dispatch dashboard, and automatic nearest-instructor allocation across Birmingham and South West London.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
