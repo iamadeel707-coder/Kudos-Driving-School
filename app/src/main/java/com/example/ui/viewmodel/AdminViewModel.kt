@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AllocationEngine
 import com.example.data.model.AllocationAction
 import com.example.data.model.AllocationHistory
+import com.example.data.model.ChatMessage
 import com.example.data.model.DispatchNotification
 import com.example.data.model.DispatchSettings
 import com.example.data.model.DutyStatus
@@ -18,6 +19,7 @@ import com.example.data.model.LiveLocation
 import com.example.data.model.ServiceArea
 import com.example.data.model.TransmissionType
 import com.example.data.model.UiState
+import com.example.data.model.UserRole
 import com.example.data.remote.DeliveryStatus
 import com.example.data.remote.DispatchDeliveryReport
 import com.example.data.remote.GmailAuthUiState
@@ -82,7 +84,7 @@ class AdminViewModel(
     private val allocationRepo: DispatchAllocationRepository,
     private val postcodesRepo: PostcodesRepository,
     private val messagingService: InstructorMessagingService,
-    private val adminUid: String,
+    val adminUid: String,
     val adminEmail: String = ""
 ) : ViewModel() {
 
@@ -156,6 +158,21 @@ class AdminViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = UiState.Loading
+        )
+
+    val chatMessages: StateFlow<List<ChatMessage>> = repository.observeTeamChatMessages()
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            Log.w(TAG, "Error observing chat messages", firestoreError ?: error)
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = emptyList()
         )
 
     init {
@@ -713,6 +730,28 @@ class AdminViewModel(
                 .onSuccess { _feedbackMessage.value = "Marked ${inquiry.studentName} as Completed." }
                 .onFailure { err -> _feedbackMessage.value = err.message ?: "Complete failed." }
             _isBusy.value = false
+        }
+    }
+
+    fun sendChatMessage(senderName: String, text: String) {
+        viewModelScope.launch {
+            repository.sendChatMessage(
+                senderName = senderName,
+                senderRole = UserRole.ADMIN,
+                text = text
+            ).onFailure { err ->
+                _feedbackMessage.value = err.message ?: "Could not send message."
+            }
+        }
+    }
+
+    fun deleteChatMessage(message: ChatMessage) {
+        if (message.id.isBlank()) return
+        viewModelScope.launch {
+            repository.deleteChatMessage(message.id)
+                .onFailure { err ->
+                    _feedbackMessage.value = err.message ?: "Could not delete message."
+                }
         }
     }
 

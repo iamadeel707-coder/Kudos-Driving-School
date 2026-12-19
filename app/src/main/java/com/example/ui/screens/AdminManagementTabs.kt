@@ -32,7 +32,9 @@ import androidx.compose.material.icons.filled.PersonPin
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.SwipeLeft
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,13 +50,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AllocationEngine
 import com.example.data.model.DutyStatus
 import com.example.data.model.Employee
 import com.example.data.model.Inquiry
+import com.example.data.model.InquiryFilterBucket
 import com.example.data.model.InquiryStatus
+import com.example.data.model.TeamFilter
 import com.example.ui.components.AnimatedPopupCard
 import com.example.ui.components.DutyStatusBadge
 import com.example.ui.components.EmptyStatePanel
@@ -64,42 +69,53 @@ import com.example.ui.components.SwipeToDeleteRow
 import com.example.ui.components.formatTimestampRelative
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.DispatchAmber
+import com.example.ui.theme.GeistMono
+import com.example.ui.theme.KudosBlack
+import com.example.ui.theme.KudosYellow
 import com.example.ui.theme.SignalGreen
 import com.example.ui.viewmodel.AdminDashboardSnapshot
 
 @Composable
 fun AdminInquiriesTab(
     snapshot: AdminDashboardSnapshot,
+    selectedFilter: InquiryFilterBucket,
+    onFilterSelected: (InquiryFilterBucket) -> Unit,
     onCreateInquiryClick: () -> Unit,
     onOpenInquiry: (Inquiry) -> Unit,
     onDeleteInquiry: (Inquiry) -> Unit = {}
 ) {
-    var statusFilter by remember { mutableStateOf<InquiryStatus?>(null) }
     var pendingDelete by remember { mutableStateOf<Inquiry?>(null) }
-    val filtered = remember(snapshot.inquiries, statusFilter) {
-        if (statusFilter == null) snapshot.inquiries
-        else snapshot.inquiries.filter { it.parsedStatus == statusFilter }
+    val filtered = remember(snapshot.inquiries, selectedFilter) {
+        snapshot.inquiries.filter { selectedFilter.matches(it.parsedStatus) }
     }
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = KudosBlack,
+        selectedLabelColor = KudosYellow
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FilterChip(
-                selected = statusFilter == null,
-                onClick = { statusFilter = null },
-                label = { Text("All (${snapshot.inquiries.size})", maxLines = 1, softWrap = false) }
-            )
-            InquiryStatus.entries.forEach { st ->
-                val count = snapshot.inquiries.count { it.parsedStatus == st }
+            InquiryFilterBucket.entries.forEach { bucket ->
+                val count = snapshot.inquiries.count { bucket.matches(it.parsedStatus) }
                 FilterChip(
-                    selected = statusFilter == st,
-                    onClick = { statusFilter = st },
-                    label = { Text("${st.displayName} ($count)", maxLines = 1, softWrap = false) }
+                    selected = selectedFilter == bucket,
+                    onClick = { onFilterSelected(bucket) },
+                    shape = RoundedCornerShape(50),
+                    colors = chipColors,
+                    label = {
+                        Text(
+                            "${bucket.label} ($count)",
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    modifier = Modifier.testTag("inquiry_filter_${bucket.name.lowercase()}")
                 )
             }
         }
@@ -116,10 +132,10 @@ fun AdminInquiriesTab(
                     Icons.Filled.SwipeLeft,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp)
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    "Swipe left on any inquiry to delete it",
+                    "Swipe left on any inquiry to delete",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -131,11 +147,20 @@ fun AdminInquiriesTab(
         if (filtered.isEmpty()) {
             EmptyStatePanel(
                 icon = Icons.Filled.Inbox,
-                title = "No inquiries in this view",
-                description = "Create a new student inquiry with UK postcode lookup to auto-assign the nearest live instructor.",
+                title = "No ${selectedFilter.label.lowercase()} inquiries",
+                description = if (selectedFilter == InquiryFilterBucket.ALL) {
+                    "Create a new student inquiry with UK postcode lookup to auto-assign the nearest live instructor."
+                } else {
+                    "Switch filter or create a new student inquiry."
+                },
                 action = {
                     Button(
                         onClick = onCreateInquiryClick,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = KudosBlack,
+                            contentColor = KudosYellow
+                        ),
                         modifier = Modifier.height(48.dp)
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
@@ -147,29 +172,30 @@ fun AdminInquiriesTab(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 144.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 itemsIndexed(filtered, key = { _, it -> it.id }) { idx, inq ->
                     val offeredName = if (inq.offeredEmployeeId.isNotBlank()) {
                         snapshot.employees.firstOrNull { it.id == inq.offeredEmployeeId }?.fullName
                     } else null
-                    AnimatedPopupCard(delayMillis = (idx * 35).coerceAtMost(210)) {
+                    AnimatedPopupCard(delayMillis = (idx * 30).coerceAtMost(180)) {
                         SwipeToDeleteRow(
                             onRequestDelete = { pendingDelete = inq },
+                            cornerRadiusDp = 20,
                             modifier = Modifier.testTag("inquiry_swipe_${inq.id}")
                         ) {
                             Surface(
                                 onClick = { onOpenInquiry(inq) },
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -179,6 +205,7 @@ fun AdminInquiriesTab(
                                         Text(
                                             inq.studentName,
                                             style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -223,7 +250,7 @@ fun AdminInquiriesTab(
                                             Spacer(Modifier.width(8.dp))
                                             Text(
                                                 AllocationEngine.formatDistance(inq.distanceKm),
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = GeistMono),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 softWrap = false
@@ -235,7 +262,6 @@ fun AdminInquiriesTab(
                         }
                     }
                 }
-                item { Spacer(Modifier.height(72.dp)) }
             }
         }
     }
@@ -256,6 +282,8 @@ fun AdminInquiriesTab(
 @Composable
 fun AdminEmployeesTab(
     snapshot: AdminDashboardSnapshot,
+    selectedFilter: TeamFilter,
+    onFilterSelected: (TeamFilter) -> Unit,
     onAddEmployee: () -> Unit,
     onEditEmployee: (Employee) -> Unit,
     onToggleActive: (Employee) -> Unit,
@@ -265,6 +293,18 @@ fun AdminEmployeesTab(
     val locByEmp = remember(snapshot.locations) { snapshot.locations.associateBy { it.employeeId } }
     val now = System.currentTimeMillis()
     var pendingDelete by remember { mutableStateOf<Employee?>(null) }
+
+    val filteredEmployees = remember(snapshot.employees, selectedFilter) {
+        when (selectedFilter) {
+            TeamFilter.ALL -> snapshot.employees
+            TeamFilter.ONLINE -> snapshot.employees.filter { it.active && it.parsedDutyStatus == DutyStatus.ONLINE }
+            TeamFilter.OFFLINE -> snapshot.employees.filter { !it.active || it.parsedDutyStatus != DutyStatus.ONLINE }
+        }
+    }
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = KudosBlack,
+        selectedLabelColor = KudosYellow
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -282,7 +322,7 @@ fun AdminEmployeesTab(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "Birmingham & SW London fleet · Swipe left to delete",
+                    "Swipe left on any instructor to delete",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -291,8 +331,14 @@ fun AdminEmployeesTab(
             }
             Button(
                 onClick = onAddEmployee,
-                modifier = Modifier.height(48.dp).testTag("add_employee_button"),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = KudosBlack,
+                    contentColor = KudosYellow
+                ),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("add_employee_button")
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
@@ -300,40 +346,71 @@ fun AdminEmployeesTab(
             }
         }
 
-        if (snapshot.employees.isEmpty()) {
+        // Synced Online / Offline / All Filter Chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TeamFilter.entries.forEach { filter ->
+                val count = when (filter) {
+                    TeamFilter.ALL -> snapshot.totalEmployees
+                    TeamFilter.ONLINE -> snapshot.onlineEmployees
+                    TeamFilter.OFFLINE -> snapshot.offlineEmployees
+                }
+                FilterChip(
+                    selected = selectedFilter == filter,
+                    onClick = { onFilterSelected(filter) },
+                    shape = RoundedCornerShape(50),
+                    colors = chipColors,
+                    label = { Text("${filter.label} ($count)", maxLines = 1, softWrap = false) },
+                    modifier = Modifier.testTag("team_filter_${filter.name.lowercase()}")
+                )
+            }
+        }
+
+        if (filteredEmployees.isEmpty()) {
             EmptyStatePanel(
                 icon = Icons.Filled.Groups,
-                title = "No instructors added yet",
-                description = "Add driving instructors using their Google email addresses, or load the starter demo fleet from Overview."
+                title = if (selectedFilter == TeamFilter.ALL) "No instructors added yet" else "No ${selectedFilter.label.lowercase()} instructors",
+                description = if (selectedFilter == TeamFilter.ALL) {
+                    "Add driving instructors using their Google email addresses, or load the starter demo fleet from Overview."
+                } else {
+                    "Try switching the filter above to see the rest of your team."
+                }
             )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 92.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                itemsIndexed(snapshot.employees, key = { _, it -> it.id }) { idx, emp ->
+                itemsIndexed(filteredEmployees, key = { _, it -> it.id }) { idx, emp ->
                     val loc = locByEmp[emp.id]
                     val fresh = AllocationEngine.isLocationFresh(
                         loc,
                         now,
                         snapshot.settings.locationFreshnessMinutes
                     )
-                    AnimatedPopupCard(delayMillis = (idx * 35).coerceAtMost(210)) {
+                    AnimatedPopupCard(delayMillis = (idx * 30).coerceAtMost(180)) {
                         SwipeToDeleteRow(
                             onRequestDelete = { pendingDelete = emp },
+                            cornerRadiusDp = 20,
                             modifier = Modifier.testTag("employee_swipe_${emp.id}")
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -342,9 +419,10 @@ fun AdminEmployeesTab(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(42.dp)
+                                                .size(44.dp)
                                                 .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                                .background(KudosBlack)
+                                                .border(1.2.dp, KudosYellow.copy(alpha = 0.65f), CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
@@ -352,7 +430,7 @@ fun AdminEmployeesTab(
                                                     .mapNotNull { it.firstOrNull()?.uppercaseChar() }
                                                     .joinToString(""),
                                                 style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = KudosYellow,
                                                 maxLines = 1
                                             )
                                         }
@@ -360,6 +438,7 @@ fun AdminEmployeesTab(
                                             Text(
                                                 emp.fullName + if (!emp.active) " (Paused)" else "",
                                                 style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -391,13 +470,13 @@ fun AdminEmployeesTab(
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Icon(Icons.Filled.Phone, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                             Text(
                                                 emp.phone,
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = GeistMono),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -405,7 +484,7 @@ fun AdminEmployeesTab(
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             "GPS: ${formatTimestampRelative(loc?.updatedAt)}",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = GeistMono),
                                             maxLines = 1,
                                             softWrap = false,
                                             color = if (fresh && emp.parsedDutyStatus == DutyStatus.ONLINE) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant
@@ -420,7 +499,7 @@ fun AdminEmployeesTab(
                                         OutlinedButton(
                                             onClick = { onTestAsEmployee(emp) },
                                             modifier = Modifier.weight(1f).height(48.dp),
-                                            shape = RoundedCornerShape(10.dp)
+                                            shape = RoundedCornerShape(12.dp)
                                         ) {
                                             Icon(Icons.Filled.PersonPin, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(4.dp))
@@ -449,7 +528,6 @@ fun AdminEmployeesTab(
                         }
                     }
                 }
-                item { Spacer(Modifier.height(72.dp)) }
             }
         }
     }

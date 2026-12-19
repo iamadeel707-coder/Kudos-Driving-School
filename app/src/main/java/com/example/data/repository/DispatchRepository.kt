@@ -5,6 +5,7 @@ import com.example.R
 import com.example.data.OperationType
 import com.example.data.handleFirestoreError
 import com.example.data.model.AllocationHistory
+import com.example.data.model.ChatMessage
 import com.example.data.model.DispatchNotification
 import com.example.data.model.DispatchSettings
 import com.example.data.model.DutyStatus
@@ -509,6 +510,54 @@ class DispatchRepository(
         throw e
     } catch (e: Exception) {
         handleFirestoreError(e, OperationType.CREATE, "notifications")
+        Result.failure(e)
+    }
+
+    // --- Real-time Team Live Chat ---
+    fun observeTeamChatMessages(): Flow<List<ChatMessage>> =
+        db.collection("chatMessages")
+            .whereEqualTo("roomId", "team")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(ChatMessage::class.java, ServerTimestampBehavior.ESTIMATE)
+                    .sortedBy { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
+            }
+
+    suspend fun sendChatMessage(
+        senderName: String,
+        senderRole: UserRole,
+        text: String
+    ): Result<Unit> = try {
+        val uid = requireUserId()
+        val trimmed = text.trim()
+        require(trimmed.isNotEmpty()) { "Message cannot be empty." }
+        val ref = db.collection("chatMessages").document()
+        ref.set(
+            mapOf(
+                "roomId" to "team",
+                "senderUid" to uid,
+                "senderName" to senderName.trim().ifBlank { "Kudos Member" }.take(100),
+                "senderRole" to senderRole.name,
+                "text" to trimmed.take(600),
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.CREATE, "chatMessages")
+        Result.failure(e)
+    }
+
+    suspend fun deleteChatMessage(messageId: String): Result<Unit> = try {
+        requireUserId()
+        db.collection("chatMessages").document(messageId).delete().await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.DELETE, "chatMessages/$messageId")
         Result.failure(e)
     }
 

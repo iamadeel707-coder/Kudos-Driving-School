@@ -260,3 +260,39 @@ test("Employee can update own live GPS location and reject offer with bounded ar
     updatedAt: now,
   }));
 });
+
+test("Authenticated users can read/send team chatMessages with strict role & ownership checks", async () => {
+  const emp1 = testEnv.authenticatedContext(EMP1_UID, { email: EMP1_EMAIL, email_verified: true }).firestore();
+  const emp2 = testEnv.authenticatedContext(EMP2_UID, { email: EMP2_EMAIL, email_verified: true }).firestore();
+  const admin = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const now = new Date(Date.now() - 1000);
+
+  // Unauthenticated cannot read or post
+  await assertFails(unauth.collection("chatMessages").where("roomId", "==", "team").get());
+  await assertFails(unauth.collection("chatMessages").doc("m_unauth").set({
+    roomId: "team", senderUid: EMP1_UID, senderName: "Anon", senderRole: "EMPLOYEE", text: "Hi", createdAt: now,
+  }));
+
+  // Employee can send valid EMPLOYEE message and read team room
+  await assertSucceeds(emp1.collection("chatMessages").doc("m_emp1").set({
+    roomId: "team", senderUid: EMP1_UID, senderName: "Sarah Jenkins", senderRole: "EMPLOYEE", text: "On my way", createdAt: now,
+  }));
+  await assertSucceeds(emp2.collection("chatMessages").where("roomId", "==", "team").get());
+
+  // Employee cannot spoof ADMIN role or another UID
+  await assertFails(emp1.collection("chatMessages").doc("m_spoof").set({
+    roomId: "team", senderUid: EMP1_UID, senderName: "Fake Admin", senderRole: "ADMIN", text: "Spoof", createdAt: now,
+  }));
+  await assertFails(emp1.collection("chatMessages").doc("m_uid").set({
+    roomId: "team", senderUid: EMP2_UID, senderName: "Sarah", senderRole: "EMPLOYEE", text: "Spoof UID", createdAt: now,
+  }));
+
+  // Admin can send ADMIN message and delete any message; emp2 cannot delete emp1's message
+  await assertSucceeds(admin.collection("chatMessages").doc("m_admin").set({
+    roomId: "team", senderUid: ADMIN_UID, senderName: "Admin", senderRole: "ADMIN", text: "New lead waiting", createdAt: now,
+  }));
+  await assertFails(emp2.collection("chatMessages").doc("m_emp1").delete());
+  await assertSucceeds(emp1.collection("chatMessages").doc("m_emp1").delete());
+  await assertSucceeds(admin.collection("chatMessages").doc("m_admin").delete());
+});

@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val LightColorScheme = lightColorScheme(
-    primary = KudosCharcoal,
+    primary = KudosBlack,
     onPrimary = Color.White,
     primaryContainer = KudosYellowContainer,
     onPrimaryContainer = OnKudosYellowContainer,
@@ -40,19 +40,19 @@ private val LightColorScheme = lightColorScheme(
 private val DarkColorScheme = darkColorScheme(
     primary = KudosYellow,
     onPrimary = KudosBlack,
-    primaryContainer = Color(0xFF332E00),
+    primaryContainer = KudosYellowTintDark,
     onPrimaryContainer = KudosYellow,
     secondary = Color(0xFF4ADE80),
     onSecondary = Color(0xFF052E16),
-    secondaryContainer = Color(0xFF14532D),
+    secondaryContainer = SignalGreenDarkContainer,
     onSecondaryContainer = SignalGreenContainer,
     tertiary = Color(0xFF60A5FA),
     onTertiary = Color(0xFF1E3A8A),
-    tertiaryContainer = Color(0xFF1E40AF),
+    tertiaryContainer = DispatchBlueDarkContainer,
     onTertiaryContainer = DispatchBlueContainer,
     error = Color(0xFFF87171),
     onError = Color(0xFF450A0A),
-    errorContainer = Color(0xFF7F1D1D),
+    errorContainer = AlertRedDarkContainer,
     onErrorContainer = AlertRedContainer,
     background = DarkBackground,
     onBackground = DarkTextPrimary,
@@ -64,11 +64,14 @@ private val DarkColorScheme = darkColorScheme(
     outlineVariant = DarkOutlineVariant
 )
 
+/**
+ * Apple-inspired consistent 18–22dp card & sheet rounding system.
+ */
 val AppShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    extraLarge = RoundedCornerShape(24.dp)
 )
 
 @Composable

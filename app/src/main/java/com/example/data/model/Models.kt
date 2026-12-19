@@ -235,6 +235,44 @@ data class ResolvedSession(
     val isActivated: Boolean = true
 )
 
+@Keep
+@IgnoreExtraProperties
+data class ChatMessage(
+    @DocumentId val id: String = "",
+    val roomId: String = "team",
+    val senderUid: String = "",
+    val senderName: String = "",
+    val senderRole: String = UserRole.EMPLOYEE.name,
+    val text: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    val parsedRole: UserRole get() = UserRole.fromRaw(senderRole)
+}
+
+enum class TeamFilter(val label: String) {
+    ALL("All"),
+    ONLINE("Online"),
+    OFFLINE("Offline")
+}
+
+enum class InquiryFilterBucket(val label: String) {
+    ALL("All"),
+    PENDING("Pending"),
+    ASSIGNED("Assigned"),
+    COMPLETED("Completed"),
+    REJECTED("Rejected"),
+    UNALLOCATED("Unallocated");
+
+    fun matches(status: InquiryStatus): Boolean = when (this) {
+        ALL -> true
+        PENDING -> status == InquiryStatus.AVAILABLE || status == InquiryStatus.PENDING_ACCEPTANCE
+        ASSIGNED -> status == InquiryStatus.ASSIGNED
+        COMPLETED -> status == InquiryStatus.COMPLETED
+        REJECTED -> status == InquiryStatus.REJECTED
+        UNALLOCATED -> status == InquiryStatus.UNALLOCATED
+    }
+}
+
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>

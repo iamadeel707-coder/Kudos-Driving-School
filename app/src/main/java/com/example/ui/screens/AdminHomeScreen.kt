@@ -17,18 +17,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inbox
@@ -44,6 +43,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -80,12 +81,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.Employee
 import com.example.data.model.Inquiry
+import com.example.data.model.InquiryFilterBucket
+import com.example.data.model.TeamFilter
 import com.example.data.model.UiState
+import com.example.data.model.UserRole
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.FullScreenLoading
 import com.example.ui.components.KudosWindowPopupBanner
+import com.example.ui.components.LiveChatFloatingButton
+import com.example.ui.components.LiveChatSheet
 import com.example.ui.components.WindowPopupMessage
 import com.example.ui.components.formatTimeShort
+import com.example.ui.theme.GeistMono
 import com.example.ui.theme.KudosBlack
 import com.example.ui.theme.KudosYellow
 import com.example.ui.viewmodel.AdminViewModel
@@ -97,7 +104,7 @@ private enum class AdminTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    OVERVIEW("Overview", "Kudos Leads Centre", "Live fleet overview & quick actions", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
+    OVERVIEW("Overview", "Kudos Leads Centre", "Tap any card to open its section", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
     MAP("Map", "Live Fleet Map", "Track instructors & student pins live", Icons.Filled.Map, Icons.Outlined.Map),
     INQUIRIES("Inquiries", "Student Inquiries", "Swipe left on any entry to delete", Icons.Filled.Inbox, Icons.Outlined.Inbox),
     TEAM("Team", "Instructor Team", "Swipe left on any instructor to delete", Icons.Filled.Groups, Icons.Outlined.Groups),
@@ -112,6 +119,7 @@ fun AdminHomeScreen(
     onSignOut: () -> Unit
 ) {
     val dashboardUiState by viewModel.dashboardState.collectAsStateWithLifecycle()
+    val chatMessages by viewModel.chatMessages.collectAsStateWithLifecycle()
     val selectedArea by viewModel.selectedAreaFilter.collectAsStateWithLifecycle()
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
@@ -122,7 +130,7 @@ fun AdminHomeScreen(
     val showDeliverySheet by viewModel.showDeliverySheet.collectAsStateWithLifecycle()
     val pendingGmailIntent by viewModel.pendingGmailConsentIntent.collectAsStateWithLifecycle()
 
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val gmailConsentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -135,11 +143,14 @@ fun AdminHomeScreen(
     }
 
     var currentTab by remember { mutableIntStateOf(0) }
+    var teamFilter by remember { mutableStateOf(TeamFilter.ALL) }
+    var inquiryFilter by remember { mutableStateOf(InquiryFilterBucket.ALL) }
     var showCreateInquiry by remember { mutableStateOf(false) }
     var showEmployeeDialog by remember { mutableStateOf(false) }
     var editingEmployee by remember { mutableStateOf<Employee?>(null) }
     var selectedInquiry by remember { mutableStateOf<Inquiry?>(null) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
+    var showLiveChat by remember { mutableStateOf(false) }
     var activePopup by remember { mutableStateOf<WindowPopupMessage?>(null) }
     var popupCounter by remember { mutableIntStateOf(1) }
 
@@ -186,6 +197,8 @@ fun AdminHomeScreen(
                 notifications = emptyList(),
                 settings = snapshot.settings,
                 trackingTelemetry = null,
+                chatMessages = chatMessages,
+                currentUserId = viewModel.adminUid,
                 isBusy = isBusy,
                 isAdminPreview = true,
                 feedbackMessage = feedback,
@@ -196,6 +209,8 @@ fun AdminHomeScreen(
                 onRejectInquiry = { inq -> viewModel.adminSimRejectInquiry(inq, emp) },
                 onMarkCompleted = { inq -> viewModel.adminSimCompleteInquiry(inq, emp) },
                 onMarkNotificationRead = {},
+                onSendChatMessage = { text -> viewModel.sendChatMessage(adminName, text) },
+                onDeleteChatMessage = { msg -> viewModel.deleteChatMessage(msg) },
                 onSignOut = onSignOut
             )
             return
@@ -203,121 +218,143 @@ fun AdminHomeScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.kudos_logo),
-                            contentDescription = "Kudos Driving School logo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, KudosYellow.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                        )
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Admin · $adminName",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = {
-                        showNotificationsSheet = true
-                        triggerPopup("Leads Notifications", "Recent accept, reject & completion events", Icons.Filled.Notifications)
-                    }) {
-                        val unread = snapshot?.unreadNotifications ?: 0
-                        BadgedBox(
-                            badge = {
-                                if (unread > 0) {
-                                    Badge { Text(unread.toString()) }
-                                }
-                            }
+            Column {
+                TopAppBar(
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Filled.Notifications, contentDescription = "Notifications")
+                            Image(
+                                painter = painterResource(R.drawable.kudos_logo),
+                                contentDescription = "Kudos Driving School logo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .border(1.dp, KudosYellow.copy(alpha = 0.7f), RoundedCornerShape(11.dp))
+                            )
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Admin · $adminName",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                    }
-                    IconButton(
-                        onClick = onSignOut,
-                        modifier = Modifier.testTag("admin_sign_out_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Sign out")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    },
+                    actions = {
+                        IconButton(onClick = {
+                            showNotificationsSheet = true
+                            triggerPopup("Leads Notifications", "Recent accept, reject & completion events", Icons.Filled.Notifications)
+                        }) {
+                            val unread = snapshot?.unreadNotifications ?: 0
+                            BadgedBox(
+                                badge = {
+                                    if (unread > 0) {
+                                        Badge { Text(unread.toString()) }
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Filled.Notifications, contentDescription = "Notifications")
+                            }
+                        }
+                        IconButton(
+                            onClick = onSignOut,
+                            modifier = Modifier.testTag("admin_sign_out_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Sign out")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
                 )
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
         },
         floatingActionButton = {
-            if (currentTab == AdminTab.INQUIRIES.ordinal) {
-                FloatingActionButton(
-                    onClick = {
-                        viewModel.clearPostcodeValidation()
-                        showCreateInquiry = true
-                        triggerPopup("New Student Inquiry", "Enter details & look up UK postcode", Icons.Filled.Add)
-                    },
-                    containerColor = KudosYellow,
-                    contentColor = KudosBlack
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Create New Inquiry")
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (currentTab == AdminTab.INQUIRIES.ordinal) {
+                    FloatingActionButton(
+                        onClick = {
+                            viewModel.clearPostcodeValidation()
+                            showCreateInquiry = true
+                            triggerPopup("New Student Inquiry", "Enter details & look up UK postcode", Icons.Filled.Add)
+                        },
+                        containerColor = KudosYellow,
+                        contentColor = KudosBlack,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.testTag("fab_new_inquiry")
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = "Create New Inquiry")
+                    }
                 }
+                LiveChatFloatingButton(
+                    messageCount = chatMessages.size,
+                    onClick = {
+                        showLiveChat = true
+                        triggerPopup("Kudos Live Chat", "Instant messaging with all instructors", Icons.Filled.ChatBubble)
+                    }
+                )
             }
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface
-            ) {
-                AdminTab.entries.forEachIndexed { index, tab ->
-                    val selected = currentTab == index
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            if (currentTab != index) {
-                                currentTab = index
-                                triggerPopup(tab.popupTitle, tab.popupSubtitle, tab.selectedIcon)
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.label
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = tab.label,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface
-                        ),
-                        modifier = Modifier.testTag("admin_tab_${tab.name.lowercase()}")
-                    )
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
+                ) {
+                    AdminTab.entries.forEachIndexed { index, tab ->
+                        val selected = currentTab == index
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                if (currentTab != index) {
+                                    currentTab = index
+                                    triggerPopup(tab.popupTitle, tab.popupSubtitle, tab.selectedIcon)
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = tab.label
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            modifier = Modifier.testTag("admin_tab_${tab.name.lowercase()}")
+                        )
+                    }
                 }
             }
         }
@@ -362,6 +399,24 @@ fun AdminHomeScreen(
                                 onJumpToMap = {
                                     currentTab = AdminTab.MAP.ordinal
                                     triggerPopup(AdminTab.MAP.popupTitle, AdminTab.MAP.popupSubtitle, AdminTab.MAP.selectedIcon)
+                                },
+                                onOpenTeamFilter = { filter ->
+                                    teamFilter = filter
+                                    currentTab = AdminTab.TEAM.ordinal
+                                    triggerPopup(
+                                        "${filter.label} Instructors",
+                                        "Showing ${filter.label.lowercase()} driving instructors",
+                                        Icons.Filled.Groups
+                                    )
+                                },
+                                onOpenInquiryFilter = { bucket ->
+                                    inquiryFilter = bucket
+                                    currentTab = AdminTab.INQUIRIES.ordinal
+                                    triggerPopup(
+                                        "${bucket.label} Inquiries",
+                                        "Filtered to ${bucket.label.lowercase()} student leads",
+                                        Icons.Filled.Inbox
+                                    )
                                 }
                             )
                             AdminTab.MAP -> AdminLiveMapTab(
@@ -375,6 +430,8 @@ fun AdminHomeScreen(
                             )
                             AdminTab.INQUIRIES -> AdminInquiriesTab(
                                 snapshot = data,
+                                selectedFilter = inquiryFilter,
+                                onFilterSelected = { inquiryFilter = it },
                                 onCreateInquiryClick = {
                                     viewModel.clearPostcodeValidation()
                                     showCreateInquiry = true
@@ -391,6 +448,8 @@ fun AdminHomeScreen(
                             )
                             AdminTab.TEAM -> AdminEmployeesTab(
                                 snapshot = data,
+                                selectedFilter = teamFilter,
+                                onFilterSelected = { teamFilter = it },
                                 onAddEmployee = {
                                     editingEmployee = null
                                     showEmployeeDialog = true
@@ -434,6 +493,17 @@ fun AdminHomeScreen(
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
+    }
+
+    if (showLiveChat) {
+        LiveChatSheet(
+            messages = chatMessages,
+            currentUserId = viewModel.adminUid,
+            currentUserRole = UserRole.ADMIN,
+            onSendMessage = { text -> viewModel.sendChatMessage(adminName, text) },
+            onDeleteMessage = { msg -> viewModel.deleteChatMessage(msg) },
+            onDismiss = { showLiveChat = false }
+        )
     }
 
     if (showCreateInquiry) {
@@ -515,7 +585,10 @@ fun AdminHomeScreen(
     }
 
     if (showNotificationsSheet && snapshot != null) {
-        ModalBottomSheet(onDismissRequest = { showNotificationsSheet = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { showNotificationsSheet = false },
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -535,18 +608,24 @@ fun AdminHomeScreen(
                     snapshot.notifications.take(25).forEach { notif ->
                         Surface(
                             onClick = { viewModel.markNotificationRead(notif.id) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = if (notif.read) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                             else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(notif.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                    Text(formatTimeShort(notif.createdAt), style = MaterialTheme.typography.labelSmall)
+                                    Text(notif.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                    Text(
+                                        formatTimeShort(notif.createdAt),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = GeistMono),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                                 Text(notif.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }

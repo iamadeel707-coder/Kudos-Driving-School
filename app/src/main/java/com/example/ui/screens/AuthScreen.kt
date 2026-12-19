@@ -77,8 +77,6 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Wait until after the initial frame renders before launching Credential Manager IPC
-    // so Android's SurfaceSyncGroup completes the first window frame promptly.
     LaunchedEffect(Unit) {
         withFrameNanos { }
         attemptAutoSignIn(
@@ -101,11 +99,11 @@ fun AuthScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Hero map banner
+            // Minimal Apple-inspired obsidian hero banner
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(270.dp)
+                    .height(276.dp)
             ) {
                 Image(
                     painter = painterResource(R.drawable.auth_hero_banner_1797671973406),
@@ -119,8 +117,8 @@ fun AuthScreen(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    KudosBlack.copy(alpha = 0.72f),
-                                    KudosBlack.copy(alpha = 0.84f),
+                                    KudosBlack.copy(alpha = 0.65f),
+                                    KudosBlack.copy(alpha = 0.82f),
                                     KudosBlack.copy(alpha = 0.96f)
                                 )
                             )
@@ -130,15 +128,15 @@ fun AuthScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(horizontal = 24.dp, vertical = 22.dp),
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
                     verticalArrangement = Arrangement.Bottom
                 ) {
                     Surface(
                         color = KudosBlack,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(20.dp),
                         modifier = Modifier
                             .size(68.dp)
-                            .border(1.5.dp, KudosYellow.copy(alpha = 0.8f), RoundedCornerShape(18.dp))
+                            .border(1.5.dp, KudosYellow.copy(alpha = 0.8f), RoundedCornerShape(20.dp))
                     ) {
                         Image(
                             painter = painterResource(R.drawable.kudos_logo),
@@ -147,7 +145,7 @@ fun AuthScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(4.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -170,13 +168,12 @@ fun AuthScreen(
                                 .background(KudosYellow)
                         )
                         Text(
-                            text = "Birmingham & South West London · Live Leads",
+                            text = "Instructor & Leads Hub",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.86f)
+                            color = Color.White.copy(alpha = 0.84f)
                         )
                     }
                 }
-                // Crisp brand yellow rule along bottom edge of hero banner
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -186,50 +183,50 @@ fun AuthScreen(
                 )
             }
 
-            // Sign-In card body
+            // Clean Sign-In Card
             Column(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                    .padding(horizontal = 22.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
-                    text = "Secure Role-Based Access",
+                    text = "Welcome back",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Sign in with your authorized Google account. Administrators and instructors are automatically routed to their workspace.",
+                    text = "Sign in with your authorized Google account. Admin and instructors are routed automatically.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp))
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         FeatureRow(
                             Icons.Filled.AdminPanelSettings,
                             "Admin Control Room",
-                            "Live fleet map, UK postcode validation, and inquiry assignment"
+                            "Live fleet map, postcode lookup & instant leads"
                         )
                         FeatureRow(
                             Icons.Filled.LocationOn,
-                            "Nearest-Instructor Leads",
-                            "Atomic booking lock with automatic reassignment on reject/timeout"
+                            "Smart Auto-Allocation",
+                            "Nearest-instructor matching with live chat sync"
                         )
                         FeatureRow(
                             Icons.Filled.VerifiedUser,
-                            "Transparent Duty GPS",
-                            "Tracks only while instructors switch Online during working hours"
+                            "Duty-Hours GPS Only",
+                            "Shares location only while switched Online"
                         )
                     }
                 }
@@ -237,14 +234,14 @@ fun AuthScreen(
                 if (errorMessage != null) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = errorMessage!!,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(12.dp)
+                            modifier = Modifier.padding(14.dp)
                         )
                     }
                 }
@@ -277,16 +274,16 @@ fun AuthScreen(
                         .fillMaxWidth()
                         .height(54.dp)
                         .testTag("google_sign_in_button"),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                        containerColor = KudosBlack,
+                        contentColor = Color.White
                     )
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = KudosYellow,
                             strokeWidth = 2.dp
                         )
                         Spacer(Modifier.width(10.dp))
@@ -294,9 +291,9 @@ fun AuthScreen(
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
+                                .size(24.dp)
                                 .clip(CircleShape)
-                                .background(Color.White),
+                                .background(KudosYellow),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -321,13 +318,13 @@ fun AuthScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
+                            .size(7.dp)
                             .clip(CircleShape)
                             .background(SignalGreen)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Free-tier stack: Firebase · OpenStreetMap · postcodes.io",
+                        text = "Kudos Driving School · Secure Cloud",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -346,19 +343,19 @@ private fun FeatureRow(icon: ImageVector, title: String, subtitle: String) {
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(19.dp)
             )
         }
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,

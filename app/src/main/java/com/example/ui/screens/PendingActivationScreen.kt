@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.DispatchAmber
 import com.example.ui.theme.DispatchAmberContainer
+import com.example.ui.theme.GeistMono
+import com.example.ui.theme.KudosBlack
+import com.example.ui.theme.KudosYellow
 
 @Composable
 fun PendingActivationScreen(
@@ -73,8 +77,9 @@ fun PendingActivationScreen(
             Box(
                 modifier = Modifier
                     .size(72.dp)
-                    .clip(CircleShape)
-                    .background(DispatchAmberContainer),
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(DispatchAmberContainer)
+                    .border(1.dp, DispatchAmber.copy(alpha = 0.25f), RoundedCornerShape(22.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -86,16 +91,16 @@ fun PendingActivationScreen(
             }
 
             Text(
-                text = if (isDisabled) "Instructor Account Disabled" else "Pending Admin Activation",
+                text = if (isDisabled) "Account Paused" else "Pending Activation",
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center
             )
 
             Text(
                 text = if (isDisabled) {
-                    "Your instructor account has been paused by the administrator. Please contact your school leads manager to re-enable access."
+                    "Your instructor account has been paused. Contact your Kudos Driving School admin to re-enable access."
                 } else {
-                    "Ask your driving school admin to add your Google email address below to the Team tab. Only registered instructors can access student inquiries."
+                    "Ask your admin to add your Google email below inside the Team tab to unlock your workspace."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -103,9 +108,11 @@ fun PendingActivationScreen(
             )
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
             ) {
                 Row(
                     modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -114,7 +121,7 @@ fun PendingActivationScreen(
                 ) {
                     Text(
                         text = email,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = GeistMono),
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
@@ -144,6 +151,11 @@ fun PendingActivationScreen(
 
             Button(
                 onClick = onRetryCheck,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = KudosBlack,
+                    contentColor = KudosYellow
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -156,6 +168,7 @@ fun PendingActivationScreen(
 
             OutlinedButton(
                 onClick = onSignOut,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)

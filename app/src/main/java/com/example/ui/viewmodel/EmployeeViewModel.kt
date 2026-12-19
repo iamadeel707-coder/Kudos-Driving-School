@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.model.ChatMessage
 import com.example.data.model.DispatchNotification
 import com.example.data.model.DispatchSettings
 import com.example.data.model.DutyStatus
@@ -12,6 +13,7 @@ import com.example.data.model.Inquiry
 import com.example.data.model.LiveLocation
 import com.example.data.model.NotificationType
 import com.example.data.model.UiState
+import com.example.data.model.UserRole
 import com.example.data.repository.DispatchAllocationRepository
 import com.example.data.repository.DispatchRepository
 import com.example.data.unwrapFirestoreErrorMessage
@@ -41,7 +43,7 @@ data class EmployeeDashboardSnapshot(
 class EmployeeViewModel(
     private val repository: DispatchRepository,
     private val allocationRepo: DispatchAllocationRepository,
-    private val currentUserId: String
+    val currentUserId: String
 ) : ViewModel() {
 
     private val _feedbackMessage = MutableStateFlow<String?>(null)
@@ -82,6 +84,21 @@ class EmployeeViewModel(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = UiState.Loading
+        )
+
+    val chatMessages: StateFlow<List<ChatMessage>> = repository.observeTeamChatMessages()
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            Log.w(TAG, "Error observing chat messages", firestoreError ?: error)
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = emptyList()
         )
 
     fun notifyNewOffers(context: Context, notifications: List<DispatchNotification>) {
@@ -197,6 +214,28 @@ class EmployeeViewModel(
 
     fun markNotificationRead(id: String) {
         viewModelScope.launch { repository.markNotificationRead(id) }
+    }
+
+    fun sendChatMessage(senderName: String, text: String) {
+        viewModelScope.launch {
+            repository.sendChatMessage(
+                senderName = senderName,
+                senderRole = UserRole.EMPLOYEE,
+                text = text
+            ).onFailure { err ->
+                _feedbackMessage.value = err.message ?: "Could not send message."
+            }
+        }
+    }
+
+    fun deleteChatMessage(message: ChatMessage) {
+        if (message.id.isBlank()) return
+        viewModelScope.launch {
+            repository.deleteChatMessage(message.id)
+                .onFailure { err ->
+                    _feedbackMessage.value = err.message ?: "Could not delete message."
+                }
+        }
     }
 
     companion object {
