@@ -4,6 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +74,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -75,6 +83,8 @@ import com.example.data.model.Inquiry
 import com.example.data.model.UiState
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.FullScreenLoading
+import com.example.ui.components.KudosWindowPopupBanner
+import com.example.ui.components.WindowPopupMessage
 import com.example.ui.components.formatTimeShort
 import com.example.ui.theme.KudosBlack
 import com.example.ui.theme.KudosYellow
@@ -82,14 +92,16 @@ import com.example.ui.viewmodel.AdminViewModel
 
 private enum class AdminTab(
     val label: String,
+    val popupTitle: String,
+    val popupSubtitle: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    OVERVIEW("Overview", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-    MAP("Live Map", Icons.Filled.Map, Icons.Outlined.Map),
-    INQUIRIES("Inquiries", Icons.Filled.Inbox, Icons.Outlined.Inbox),
-    TEAM("Team", Icons.Filled.Groups, Icons.Outlined.Groups),
-    RULES("Rules", Icons.Filled.Settings, Icons.Outlined.Settings)
+    OVERVIEW("Overview", "Kudos Leads Centre", "Live fleet overview & quick actions", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
+    MAP("Map", "Live Fleet Map", "Track instructors & student pins live", Icons.Filled.Map, Icons.Outlined.Map),
+    INQUIRIES("Inquiries", "Student Inquiries", "Swipe left on any entry to delete", Icons.Filled.Inbox, Icons.Outlined.Inbox),
+    TEAM("Team", "Instructor Team", "Swipe left on any instructor to delete", Icons.Filled.Groups, Icons.Outlined.Groups),
+    RULES("Rules", "Rules & Messaging", "Configure auto-allocation, Gmail & WhatsApp", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,6 +140,22 @@ fun AdminHomeScreen(
     var editingEmployee by remember { mutableStateOf<Employee?>(null) }
     var selectedInquiry by remember { mutableStateOf<Inquiry?>(null) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
+    var activePopup by remember { mutableStateOf<WindowPopupMessage?>(null) }
+    var popupCounter by remember { mutableIntStateOf(1) }
+
+    val triggerPopup: (String, String, ImageVector) -> Unit = { title, subtitle, icon ->
+        popupCounter++
+        activePopup = WindowPopupMessage(
+            id = popupCounter.toLong(),
+            title = title,
+            subtitle = subtitle,
+            icon = icon
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        triggerPopup("Welcome back, $adminName!", "Kudos Driving School live leads ready", Icons.Filled.Dashboard)
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(feedback) {
@@ -192,24 +220,31 @@ fun AdminHomeScreen(
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(1.dp, KudosYellow.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
                         )
-                        Column {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Admin · $adminName",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showNotificationsSheet = true }) {
+                    IconButton(onClick = {
+                        showNotificationsSheet = true
+                        triggerPopup("Leads Notifications", "Recent accept, reject & completion events", Icons.Filled.Notifications)
+                    }) {
                         val unread = snapshot?.unreadNotifications ?: 0
                         BadgedBox(
                             badge = {
@@ -239,6 +274,7 @@ fun AdminHomeScreen(
                     onClick = {
                         viewModel.clearPostcodeValidation()
                         showCreateInquiry = true
+                        triggerPopup("New Student Inquiry", "Enter details & look up UK postcode", Icons.Filled.Add)
                     },
                     containerColor = KudosYellow,
                     contentColor = KudosBlack
@@ -255,14 +291,26 @@ fun AdminHomeScreen(
                     val selected = currentTab == index
                     NavigationBarItem(
                         selected = selected,
-                        onClick = { currentTab = index },
+                        onClick = {
+                            if (currentTab != index) {
+                                currentTab = index
+                                triggerPopup(tab.popupTitle, tab.popupSubtitle, tab.selectedIcon)
+                            }
+                        },
                         icon = {
                             Icon(
                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = tab.label
                             )
                         },
-                        label = { Text(tab.label, maxLines = 1) },
+                        label = {
+                            Text(
+                                text = tab.label,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -288,61 +336,103 @@ fun AdminHomeScreen(
                 )
                 is UiState.Success -> {
                     val data = state.data
-                    when (AdminTab.entries[currentTab]) {
-                        AdminTab.OVERVIEW -> AdminOverviewTab(
-                            snapshot = data,
-                            isBusy = isBusy,
-                            onCreateInquiryClick = {
-                                viewModel.clearPostcodeValidation()
-                                showCreateInquiry = true
-                            },
-                            onSeedDemoClick = { viewModel.seedDemoData() },
-                            onOpenInquiry = { selectedInquiry = it },
-                            onJumpToMap = { currentTab = AdminTab.MAP.ordinal }
-                        )
-                        AdminTab.MAP -> AdminLiveMapTab(
-                            snapshot = data,
-                            selectedArea = selectedArea,
-                            onAreaSelected = { viewModel.setAreaFilter(it) },
-                            onOpenInquiry = { selectedInquiry = it }
-                        )
-                        AdminTab.INQUIRIES -> AdminInquiriesTab(
-                            snapshot = data,
-                            onCreateInquiryClick = {
-                                viewModel.clearPostcodeValidation()
-                                showCreateInquiry = true
-                            },
-                            onOpenInquiry = { selectedInquiry = it }
-                        )
-                        AdminTab.TEAM -> AdminEmployeesTab(
-                            snapshot = data,
-                            onAddEmployee = {
-                                editingEmployee = null
-                                showEmployeeDialog = true
-                            },
-                            onEditEmployee = {
-                                editingEmployee = it
-                                showEmployeeDialog = true
-                            },
-                            onToggleActive = { viewModel.toggleEmployeeActive(it) },
-                            onTestAsEmployee = { viewModel.startSimulatingEmployee(it.id) }
-                        )
-                        AdminTab.RULES -> AdminSettingsTab(
-                            settings = data.settings,
-                            gmailAuthState = gmailAuthState,
-                            isWhatsAppApiConfigured = viewModel.isWhatsAppApiConfigured,
-                            adminEmail = viewModel.adminEmail,
-                            latestDelivery = latestDelivery,
-                            isBusy = isBusy,
-                            onConnectGmail = { viewModel.connectGmail() },
-                            onSendTestEmail = { viewModel.sendTestGmailToAdmin() },
-                            onSave = { timeout, freshness, auto, radius ->
-                                viewModel.updateSettings(timeout, freshness, auto, radius)
-                            }
-                        )
+                    AnimatedContent(
+                        targetState = currentTab,
+                        transitionSpec = {
+                            val dir = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(tween(240)) { dir * it / 5 } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(200)) { -dir * it / 5 } + fadeOut(tween(160)))
+                        },
+                        label = "admin_tab_transition"
+                    ) { tabIdx ->
+                        when (AdminTab.entries[tabIdx]) {
+                            AdminTab.OVERVIEW -> AdminOverviewTab(
+                                snapshot = data,
+                                isBusy = isBusy,
+                                onCreateInquiryClick = {
+                                    viewModel.clearPostcodeValidation()
+                                    showCreateInquiry = true
+                                    triggerPopup("New Student Inquiry", "Validate postcode & auto-assign", Icons.Filled.Add)
+                                },
+                                onSeedDemoClick = { viewModel.seedDemoData() },
+                                onOpenInquiry = {
+                                    selectedInquiry = it
+                                    triggerPopup("Inquiry Details", "${it.studentName} · ${it.postcode}", Icons.Filled.Inbox)
+                                },
+                                onJumpToMap = {
+                                    currentTab = AdminTab.MAP.ordinal
+                                    triggerPopup(AdminTab.MAP.popupTitle, AdminTab.MAP.popupSubtitle, AdminTab.MAP.selectedIcon)
+                                }
+                            )
+                            AdminTab.MAP -> AdminLiveMapTab(
+                                snapshot = data,
+                                selectedArea = selectedArea,
+                                onAreaSelected = { viewModel.setAreaFilter(it) },
+                                onOpenInquiry = {
+                                    selectedInquiry = it
+                                    triggerPopup("Inquiry Details", "${it.studentName} · ${it.postcode}", Icons.Filled.Inbox)
+                                }
+                            )
+                            AdminTab.INQUIRIES -> AdminInquiriesTab(
+                                snapshot = data,
+                                onCreateInquiryClick = {
+                                    viewModel.clearPostcodeValidation()
+                                    showCreateInquiry = true
+                                    triggerPopup("New Student Inquiry", "Validate postcode & auto-assign", Icons.Filled.Add)
+                                },
+                                onOpenInquiry = {
+                                    selectedInquiry = it
+                                    triggerPopup("Inquiry Details", "${it.studentName} · ${it.postcode}", Icons.Filled.Inbox)
+                                },
+                                onDeleteInquiry = { inq ->
+                                    viewModel.deleteInquiry(inq)
+                                    triggerPopup("Entry Removed", "Deleted ${inq.studentName}", Icons.Filled.Inbox)
+                                }
+                            )
+                            AdminTab.TEAM -> AdminEmployeesTab(
+                                snapshot = data,
+                                onAddEmployee = {
+                                    editingEmployee = null
+                                    showEmployeeDialog = true
+                                    triggerPopup("Add Instructor", "Create a new Kudos instructor profile", Icons.Filled.Groups)
+                                },
+                                onEditEmployee = {
+                                    editingEmployee = it
+                                    showEmployeeDialog = true
+                                    triggerPopup("Edit Instructor", it.fullName, Icons.Filled.Groups)
+                                },
+                                onToggleActive = { viewModel.toggleEmployeeActive(it) },
+                                onDeleteEmployee = { emp ->
+                                    viewModel.deleteEmployee(emp)
+                                    triggerPopup("Instructor Removed", "Deleted ${emp.fullName}", Icons.Filled.Groups)
+                                },
+                                onTestAsEmployee = {
+                                    viewModel.startSimulatingEmployee(it.id)
+                                    triggerPopup("Instructor Preview", "Viewing app as ${it.fullName}", Icons.Filled.Groups)
+                                }
+                            )
+                            AdminTab.RULES -> AdminSettingsTab(
+                                settings = data.settings,
+                                gmailAuthState = gmailAuthState,
+                                isWhatsAppApiConfigured = viewModel.isWhatsAppApiConfigured,
+                                adminEmail = viewModel.adminEmail,
+                                latestDelivery = latestDelivery,
+                                isBusy = isBusy,
+                                onConnectGmail = { viewModel.connectGmail() },
+                                onSendTestEmail = { viewModel.sendTestGmailToAdmin() },
+                                onSave = { timeout, freshness, auto, radius ->
+                                    viewModel.updateSettings(timeout, freshness, auto, radius)
+                                }
+                            )
+                        }
                     }
                 }
             }
+            KudosWindowPopupBanner(
+                popup = activePopup,
+                onDismiss = { activePopup = null },
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
         }
     }
 

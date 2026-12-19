@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -422,23 +423,29 @@ fun AddEditEmployeeSheet(
             )
 
             Text("Assigned Area", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 ServiceArea.entries.forEach { option ->
                     FilterChip(
                         selected = area == option,
                         onClick = { area = option },
-                        label = { Text(option.displayName) }
+                        label = { Text(option.displayName, maxLines = 1, softWrap = false) }
                     )
                 }
             }
 
             Text("Transmission", style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 TransmissionType.entries.forEach { option ->
                     FilterChip(
                         selected = transmission == option,
                         onClick = { transmission = option },
-                        label = { Text(option.displayName) }
+                        label = { Text(option.displayName, maxLines = 1, softWrap = false) }
                     )
                 }
             }
@@ -682,23 +689,23 @@ fun InquiryDetailSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Button(
+                            onClick = { onResendInstructions(targetEmployee) },
+                            enabled = !isBusy,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = KudosYellow,
+                                contentColor = KudosBlack
+                            ),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Resend Auto-Send", maxLines = 1, softWrap = false)
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
-                                onClick = { onResendInstructions(targetEmployee) },
-                                enabled = !isBusy,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = KudosYellow,
-                                    contentColor = KudosBlack
-                                ),
-                                modifier = Modifier.weight(1f).height(48.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Resend")
-                            }
                             OutlinedButton(
                                 onClick = {
                                     val msg = DispatchMessageFormatter.buildWhatsAppText(
@@ -709,8 +716,8 @@ fun InquiryDetailSheet(
                                 modifier = Modifier.weight(1f).height(48.dp)
                             ) {
                                 Icon(Icons.Filled.Forum, contentDescription = null, tint = SignalGreen, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("WhatsApp")
+                                Spacer(Modifier.width(6.dp))
+                                Text("WhatsApp", maxLines = 1, softWrap = false)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -723,8 +730,8 @@ fun InquiryDetailSheet(
                                 modifier = Modifier.weight(1f).height(48.dp)
                             ) {
                                 Icon(Icons.Filled.Email, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Gmail")
+                                Spacer(Modifier.width(6.dp))
+                                Text("Gmail", maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -776,6 +783,7 @@ fun DeliveryStatusSheet(
     onOpenGmail: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -809,27 +817,36 @@ fun DeliveryStatusSheet(
                 title = "WhatsApp (${report.employeePhone})",
                 resultStatus = report.whatsappResult.status,
                 message = report.whatsappResult.message,
-                primaryLabel = if (report.whatsappResult.status == DeliveryStatus.SENT) "Open Chat" else "Send via WhatsApp",
+                primaryLabel = if (report.whatsappResult.status == DeliveryStatus.SENT) "Open Chat" else "WhatsApp",
                 onPrimaryClick = onOpenWhatsApp
             )
 
             // Gmail Card
+            val isGmailDisabled = report.emailResult.message.contains("disabled", ignoreCase = true)
             ChannelDeliveryCard(
                 title = "Gmail (${report.employeeEmail})",
                 resultStatus = report.emailResult.status,
                 message = report.emailResult.message,
-                primaryLabel = if (report.emailResult.status == DeliveryStatus.NEEDS_AUTH) "Connect Gmail" else "Open Gmail",
+                primaryLabel = if (report.emailResult.status == DeliveryStatus.NEEDS_AUTH) "Connect" else "Open Gmail",
                 onPrimaryClick = if (report.emailResult.status == DeliveryStatus.NEEDS_AUTH) onConnectGmail else onOpenGmail,
-                secondaryLabel = if (report.emailResult.status == DeliveryStatus.FAILED) "Retry Auto-Send" else null,
-                onSecondaryClick = if (report.emailResult.status == DeliveryStatus.FAILED) onRetryEmail else null,
-                secondaryEnabled = !isBusy
+                secondaryLabel = when {
+                    isGmailDisabled -> "Enable API"
+                    report.emailResult.status == DeliveryStatus.FAILED -> "Retry"
+                    else -> null
+                },
+                onSecondaryClick = when {
+                    isGmailDisabled -> { { InstructorMessagingService.openEnableGmailApiConsole(context); Unit } }
+                    report.emailResult.status == DeliveryStatus.FAILED -> onRetryEmail
+                    else -> null
+                },
+                secondaryEnabled = isGmailDisabled || !isBusy
             )
 
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Text("Done")
+                Text("Done", maxLines = 1)
             }
         }
     }
@@ -880,7 +897,7 @@ private fun ChannelDeliveryCard(
                     onClick = onPrimaryClick,
                     modifier = Modifier.weight(1f).height(48.dp)
                 ) {
-                    Text(primaryLabel)
+                    Text(primaryLabel, maxLines = 1, softWrap = false)
                 }
                 if (secondaryLabel != null && onSecondaryClick != null) {
                     Button(
@@ -892,7 +909,7 @@ private fun ChannelDeliveryCard(
                         ),
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) {
-                        Text(secondaryLabel)
+                        Text(secondaryLabel, maxLines = 1, softWrap = false)
                     }
                 }
             }

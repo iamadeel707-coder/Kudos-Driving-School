@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +33,7 @@ import com.example.data.repository.DispatchRepository
 import com.example.service.LocationTrackingService
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.FullScreenLoading
+import com.example.ui.components.KudosSplashOverlay
 import com.example.ui.screens.AdminHomeScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.EmployeeDashboardScreen
@@ -46,13 +49,21 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 
+import androidx.compose.ui.Modifier
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             DriveDispatchTheme {
-                DriveDispatchRoot()
+                var showSplash by remember { mutableStateOf(true) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    DriveDispatchRoot()
+                    if (showSplash) {
+                        KudosSplashOverlay(onFinished = { showSplash = false })
+                    }
+                }
             }
         }
     }

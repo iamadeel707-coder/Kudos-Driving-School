@@ -341,6 +341,35 @@ class DispatchRepository(
         Result.failure(e)
     }
 
+    suspend fun deleteEmployee(employeeId: String): Result<Unit> = try {
+        requireUserId()
+        require(employeeId.isNotBlank())
+        db.collection("employees").document(employeeId).delete().await()
+        try {
+            db.collection("liveLocations").document(employeeId).delete().await()
+        } catch (_: Exception) {
+            // Live location document may not exist yet for newly created instructors.
+        }
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.DELETE, "employees/$employeeId")
+        Result.failure(e)
+    }
+
+    suspend fun deleteInquiry(inquiryId: String): Result<Unit> = try {
+        requireUserId()
+        require(inquiryId.isNotBlank())
+        db.collection("inquiries").document(inquiryId).delete().await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.DELETE, "inquiries/$inquiryId")
+        Result.failure(e)
+    }
+
     suspend fun updateEmployeeDutyStatus(
         employee: Employee,
         dutyStatus: DutyStatus,

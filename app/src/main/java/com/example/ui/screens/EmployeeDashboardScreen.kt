@@ -342,18 +342,23 @@ fun EmployeeDashboardBody(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            ) {
                                 Icon(
                                     imageVector = if (isOnline) Icons.Filled.GpsFixed else Icons.Filled.GpsOff,
                                     contentDescription = null,
                                     tint = if (isOnline) SignalGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(28.dp)
                                 )
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = if (isOnline) "You are ONLINE" else "You are OFFLINE",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = if (isOnline) SignalGreen else MaterialTheme.colorScheme.onSurface
+                                        color = if (isOnline) SignalGreen else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
                                     )
                                     Text(
                                         text = when {
@@ -363,7 +368,8 @@ fun EmployeeDashboardBody(
                                             else -> "GPS stopped · no location shared"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2
                                     )
                                 }
                             }
@@ -473,9 +479,9 @@ fun EmployeeDashboardBody(
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(1f).height(50.dp).testTag("accept_inquiry_button")
                                 ) {
-                                    Icon(Icons.Filled.Check, contentDescription = null)
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("ACCEPT INQUIRY")
+                                    Text("Accept", maxLines = 1, softWrap = false)
                                 }
                                 OutlinedButton(
                                     onClick = { onRejectInquiry(inq) },
@@ -484,9 +490,9 @@ fun EmployeeDashboardBody(
                                     border = androidx.compose.foundation.BorderStroke(1.dp, AlertRed),
                                     modifier = Modifier.weight(1f).height(50.dp).testTag("reject_inquiry_button")
                                 ) {
-                                    Icon(Icons.Filled.Close, contentDescription = null, tint = AlertRed)
+                                    Icon(Icons.Filled.Close, contentDescription = null, tint = AlertRed, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("REJECT", color = AlertRed)
+                                    Text("Reject", color = AlertRed, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -524,7 +530,12 @@ fun EmployeeDashboardBody(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(inq.studentName, style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    inq.studentName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                )
                                 InquiryStatusBadge(inq.parsedStatus, inq.urgent)
                             }
                             Text("${inq.address}, ${inq.postcode}", style = MaterialTheme.typography.bodyMedium)
@@ -544,7 +555,7 @@ fun EmployeeDashboardBody(
                                 ) {
                                     Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Call Student")
+                                    Text("Call", maxLines = 1, softWrap = false)
                                 }
                                 Button(
                                     onClick = { onMarkCompleted(inq) },
@@ -553,7 +564,7 @@ fun EmployeeDashboardBody(
                                 ) {
                                     Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("MARK AS COMPLETED")
+                                    Text("Complete", maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -577,9 +588,9 @@ fun EmployeeDashboardBody(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text(inq.studentName, style = MaterialTheme.typography.titleSmall)
-                                Text("${inq.postcode} · ${inq.parsedArea.displayName}", style = MaterialTheme.typography.bodySmall)
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(inq.studentName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                                Text("${inq.postcode} · ${inq.parsedArea.displayName}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                             }
                             Icon(Icons.Filled.CheckCircle, contentDescription = "Completed", tint = SignalGreen)
                         }

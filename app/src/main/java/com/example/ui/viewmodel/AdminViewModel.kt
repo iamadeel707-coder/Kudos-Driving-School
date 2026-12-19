@@ -573,6 +573,34 @@ class AdminViewModel(
         }
     }
 
+    fun deleteEmployee(employee: Employee) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.deleteEmployee(employee.id)
+                .onSuccess {
+                    _feedbackMessage.value = "Deleted instructor ${employee.fullName}."
+                }
+                .onFailure { err ->
+                    _feedbackMessage.value = err.message ?: "Could not delete instructor."
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun deleteInquiry(inquiry: Inquiry) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.deleteInquiry(inquiry.id)
+                .onSuccess {
+                    _feedbackMessage.value = "Deleted inquiry for ${inquiry.studentName}."
+                }
+                .onFailure { err ->
+                    _feedbackMessage.value = err.message ?: "Could not delete inquiry."
+                }
+            _isBusy.value = false
+        }
+    }
+
     fun updateSettings(
         offerTimeoutMinutes: Long,
         locationFreshnessMinutes: Long,

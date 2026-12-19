@@ -3,9 +3,12 @@ package com.example.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,10 +58,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AllocationEngine
@@ -68,6 +73,8 @@ import com.example.data.model.Inquiry
 import com.example.data.model.ServiceArea
 import com.example.data.remote.DispatchDeliveryReport
 import com.example.data.remote.GmailAuthUiState
+import com.example.data.remote.InstructorMessagingService
+import com.example.ui.components.AnimatedPopupCard
 import com.example.ui.components.DispatchOsmMap
 import com.example.ui.components.DutyStatusBadge
 import com.example.ui.components.InquiryStatusBadge
@@ -107,70 +114,76 @@ fun AdminOverviewTab(
     ) {
         // Primary Action Banner (Kudos Black & Signal Yellow)
         item {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = KudosBlack,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, KudosYellow.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+            AnimatedPopupCard(delayMillis = 0) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = KudosBlack,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, KudosYellow.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Kudos Leads Centre",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${snapshot.freshOnlineEmployees} live GPS instructors ready for auto-allocation",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.78f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Kudos Leads Centre",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${snapshot.freshOnlineEmployees} live GPS instructors ready for leads",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Image(
+                                painter = painterResource(R.drawable.kudos_logo),
+                                contentDescription = "Kudos Driving School emblem",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(1.dp, KudosYellow.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
                             )
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Image(
-                            painter = painterResource(R.drawable.kudos_logo),
-                            contentDescription = "Kudos Driving School emblem",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, KudosYellow.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onCreateInquiryClick,
-                            modifier = Modifier.weight(1f).height(48.dp).testTag("create_new_inquiry_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = KudosYellow,
-                                contentColor = KudosBlack
-                            )
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Create New Inquiry", fontWeight = FontWeight.SemiBold)
-                        }
-                        OutlinedButton(
-                            onClick = onJumpToMap,
-                            modifier = Modifier.height(48.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                KudosYellow.copy(alpha = 0.65f)
-                            )
-                        ) {
-                            Text("Live Map", color = Color.White)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = onCreateInquiryClick,
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("create_new_inquiry_button"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = KudosYellow,
+                                    contentColor = KudosBlack
+                                )
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("New Inquiry", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(
+                                onClick = onJumpToMap,
+                                modifier = Modifier.height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    KudosYellow.copy(alpha = 0.65f)
+                                )
+                            ) {
+                                Text("Map", color = Color.White, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 }
@@ -202,11 +215,11 @@ fun AdminOverviewTab(
                         Button(
                             onClick = onSeedDemoClick,
                             enabled = !isBusy,
-                            modifier = Modifier.height(48.dp).testTag("seed_demo_data_button")
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("seed_demo_data_button")
                         ) {
                             Icon(Icons.Filled.Dataset, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Load 10 Demo Instructors & Inquiries")
+                            Text("Load Demo Fleet", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -240,77 +253,85 @@ fun AdminOverviewTab(
 
         // Employee KPIs
         item {
-            Text("Fleet Status", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KpiMetricCard(
-                    label = "Total Employees",
-                    value = snapshot.totalEmployees.toString(),
-                    icon = Icons.Filled.Groups,
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.weight(1f)
-                )
-                KpiMetricCard(
-                    label = "Online",
-                    value = snapshot.onlineEmployees.toString(),
-                    subtitle = "${snapshot.freshOnlineEmployees} fresh GPS",
-                    icon = Icons.Filled.RadioButtonChecked,
-                    accentColor = SignalGreen,
-                    containerColor = SignalGreenContainer,
-                    modifier = Modifier.weight(1f)
-                )
-                KpiMetricCard(
-                    label = "Offline",
-                    value = snapshot.offlineEmployees.toString(),
-                    icon = Icons.Filled.RadioButtonUnchecked,
-                    accentColor = OfflineSlate,
-                    containerColor = OfflineSlateContainer,
-                    modifier = Modifier.weight(1f)
-                )
+            AnimatedPopupCard(delayMillis = 70) {
+                Column {
+                    Text("Fleet Status", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KpiMetricCard(
+                            label = "Instructors",
+                            value = snapshot.totalEmployees.toString(),
+                            icon = Icons.Filled.Groups,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        KpiMetricCard(
+                            label = "Online",
+                            value = snapshot.onlineEmployees.toString(),
+                            subtitle = "${snapshot.freshOnlineEmployees} live",
+                            icon = Icons.Filled.RadioButtonChecked,
+                            accentColor = SignalGreen,
+                            containerColor = SignalGreenContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        KpiMetricCard(
+                            label = "Offline",
+                            value = snapshot.offlineEmployees.toString(),
+                            icon = Icons.Filled.RadioButtonUnchecked,
+                            accentColor = OfflineSlate,
+                            containerColor = OfflineSlateContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
 
         // Inquiry KPIs
         item {
-            Text("Inquiry Pipeline", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiMetricCard(
-                        label = "Available / Pending",
-                        value = snapshot.availableInquiries.toString(),
-                        icon = Icons.Filled.MarkEmailRead,
-                        accentColor = DispatchBlue,
-                        containerColor = DispatchBlueContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    KpiMetricCard(
-                        label = "Assigned",
-                        value = snapshot.assignedInquiries.toString(),
-                        icon = Icons.Filled.AssignmentInd,
-                        accentColor = SignalGreen,
-                        containerColor = SignalGreenContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiMetricCard(
-                        label = "Completed",
-                        value = snapshot.completedInquiries.toString(),
-                        icon = Icons.Filled.CheckCircle,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.weight(1f)
-                    )
-                    KpiMetricCard(
-                        label = "Rejected",
-                        value = snapshot.rejectedInquiries.toString(),
-                        icon = Icons.Filled.Cancel,
-                        accentColor = AlertRed,
-                        containerColor = AlertRedContainer,
-                        modifier = Modifier.weight(1f)
-                    )
+            AnimatedPopupCard(delayMillis = 140) {
+                Column {
+                    Text("Inquiry Pipeline", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            KpiMetricCard(
+                                label = "Pending",
+                                value = snapshot.availableInquiries.toString(),
+                                icon = Icons.Filled.MarkEmailRead,
+                                accentColor = DispatchBlue,
+                                containerColor = DispatchBlueContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            KpiMetricCard(
+                                label = "Assigned",
+                                value = snapshot.assignedInquiries.toString(),
+                                icon = Icons.Filled.AssignmentInd,
+                                accentColor = SignalGreen,
+                                containerColor = SignalGreenContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            KpiMetricCard(
+                                label = "Completed",
+                                value = snapshot.completedInquiries.toString(),
+                                icon = Icons.Filled.CheckCircle,
+                                accentColor = MaterialTheme.colorScheme.primary,
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            KpiMetricCard(
+                                label = "Rejected",
+                                value = snapshot.rejectedInquiries.toString(),
+                                icon = Icons.Filled.Cancel,
+                                accentColor = AlertRed,
+                                containerColor = AlertRedContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -356,6 +377,7 @@ fun AdminOverviewTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AdminLiveMapTab(
     snapshot: AdminDashboardSnapshot,
@@ -366,40 +388,42 @@ fun AdminLiveMapTab(
     var selection by remember { mutableStateOf<MapSelection?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Area filters
+        // Area filters (horizontally scrollable for narrow phones)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FilterChip(
                 selected = selectedArea == null,
                 onClick = { onAreaSelected(null) },
-                label = { Text("All Areas") },
+                label = { Text("All Areas", maxLines = 1, softWrap = false) },
                 modifier = Modifier.testTag("map_filter_all")
             )
             FilterChip(
                 selected = selectedArea == ServiceArea.BIRMINGHAM,
                 onClick = { onAreaSelected(ServiceArea.BIRMINGHAM) },
-                label = { Text("Birmingham") },
+                label = { Text("Birmingham", maxLines = 1, softWrap = false) },
                 modifier = Modifier.testTag("map_filter_birmingham")
             )
             FilterChip(
                 selected = selectedArea == ServiceArea.SOUTH_WEST_LONDON,
                 onClick = { onAreaSelected(ServiceArea.SOUTH_WEST_LONDON) },
-                label = { Text("SW London") },
+                label = { Text("SW London", maxLines = 1, softWrap = false) },
                 modifier = Modifier.testTag("map_filter_sw_london")
             )
         }
 
-        // Color Legend
-        Row(
+        // Color Legend (wraps cleanly on narrow phones)
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             LegendDot(SignalGreen, "Live")
             LegendDot(OfflineSlate, "Offline")
@@ -515,6 +539,7 @@ fun AdminSettingsTab(
     onSendTestEmail: () -> Unit,
     onSave: (offerTimeout: Long, freshness: Long, autoReassign: Boolean, maxRadiusKm: Double) -> Unit
 ) {
+    val context = LocalContext.current
     var timeoutStr by remember(settings.offerTimeoutMinutes) { mutableStateOf(settings.offerTimeoutMinutes.toString()) }
     var freshnessStr by remember(settings.locationFreshnessMinutes) { mutableStateOf(settings.locationFreshnessMinutes.toString()) }
     var radiusStr by remember(settings.maxAllocationRadiusKm) { mutableStateOf(settings.maxAllocationRadiusKm.toInt().toString()) }
@@ -644,12 +669,21 @@ fun AdminSettingsTab(
                             )
                         }
                     }
+                    Spacer(Modifier.width(8.dp))
                     StatusPill(
-                        label = if (gmailAuthState.isConnected) "Connected" else "Setup Needed",
+                        label = if (gmailAuthState.isConnected) "Connected" else "Setup",
                         containerColor = if (gmailAuthState.isConnected) SignalGreenContainer else DispatchAmberContainer,
                         contentColor = if (gmailAuthState.isConnected) SignalGreen else DispatchAmber,
                         dotColor = if (gmailAuthState.isConnected) SignalGreen else DispatchAmber
                     )
+                }
+                if (gmailAuthState.statusText.contains("disabled", ignoreCase = true)) {
+                    OutlinedButton(
+                        onClick = { InstructorMessagingService.openEnableGmailApiConsole(context) },
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text("Enable Gmail API in Google Cloud", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -661,14 +695,19 @@ fun AdminSettingsTab(
                         ),
                         modifier = Modifier.weight(1f).height(48.dp).testTag("connect_gmail_button")
                     ) {
-                        Text(if (gmailAuthState.isConnected) "Reconnect Gmail" else "Connect Gmail")
+                        Text(
+                            if (gmailAuthState.isConnected) "Reconnect" else "Connect Gmail",
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     OutlinedButton(
                         onClick = onSendTestEmail,
                         enabled = !isBusy,
                         modifier = Modifier.height(48.dp).testTag("test_gmail_button")
                     ) {
-                        Text("Send Test")
+                        Text("Send Test", maxLines = 1, softWrap = false)
                     }
                 }
 

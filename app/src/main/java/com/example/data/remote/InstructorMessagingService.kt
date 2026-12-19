@@ -703,5 +703,20 @@ class InstructorMessagingService(
                 false
             }
         }
+
+        fun openEnableGmailApiConsole(context: Context): Boolean {
+            val uri = Uri.parse(
+                "https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=gen-lang-client-0406465937"
+            )
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            return try {
+                context.startActivity(intent)
+                true
+            } catch (_: ActivityNotFoundException) {
+                false
+            }
+        }
     }
 }
